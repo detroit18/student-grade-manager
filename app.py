@@ -1,4 +1,5 @@
 from flask import Flask, request, redirect, render_template_string
+from grades import calculate_average, get_highest_grade, is_valid_grade, get_status
 
 app = Flask(__name__)
 
@@ -31,6 +32,8 @@ HTML_TEMPLATE = """
         <li>Total Students: {{ total }}</li>
         <li>Average Grade: {{ average }}</li>
         <li>Highest Grade Student: {{ highest }}</li>
+        <li>Passed Students: {{ passed }}</li>
+        <li>Failed Students: {{ failed }}</li>
     </ul>
 
     <h2>Records</h2>
@@ -58,17 +61,6 @@ HTML_TEMPLATE = """
 </html>
 """
 
-def calculate_average(records):
-    if not records:
-        return "N/A"
-    return round(sum(s["grade"] for s in records) / len(records), 2)
-
-def get_highest_student(records):
-    if not records:
-        return "N/A"
-    top = max(records, key=lambda s: s["grade"])
-    return f"{top['name']} ({top['grade']})"
-
 def count_students(records):
     return len(records)
 
@@ -86,8 +78,8 @@ def index():
         else:
             try:
                 grade = int(grade_raw)
-                if grade < 0 or grade > 100:
-                    error = "Grade must be between 0 and 100."
+                if not is_valid_grade(grade):
+                    error = "Grade must be a valid integer between 0 and 100."
                 else:
                     students.append({"id": next_id, "name": name, "grade": grade})
                     next_id += 1
@@ -95,12 +87,20 @@ def index():
             except ValueError:
                 error = "Grade must be a valid integer."
 
+    grades = [s["grade"] for s in students]
+    average = calculate_average(grades)
+    highest = get_highest_grade(grades)
+    passed = sum(1 for s in students if get_status(s["grade"]) == "Passed")
+    failed = sum(1 for s in students if get_status(s["grade"]) == "Failed")
+
     return render_template_string(
         HTML_TEMPLATE,
         students=students,
         total=count_students(students),
-        average=calculate_average(students),
-        highest=get_highest_student(students),
+        average=average,
+        highest=highest,
+        passed=passed,
+        failed=failed,
         error=error
     )
 
